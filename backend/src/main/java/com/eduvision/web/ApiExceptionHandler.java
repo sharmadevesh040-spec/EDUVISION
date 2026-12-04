@@ -1,5 +1,6 @@
 package com.eduvision.web;
 
+import com.eduvision.exception.EduVisionException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -35,6 +36,12 @@ public class ApiExceptionHandler {
     public ResponseEntity<Map<String, Object>> onStatus(ResponseStatusException ex) {
         HttpStatus status = HttpStatus.resolve(ex.getStatusCode().value());
         return build(status == null ? HttpStatus.INTERNAL_SERVER_ERROR : status, ex.getReason());
+    }
+
+    /** Typed domain failures carry their own HTTP status; keep exactly the same JSON envelope. */
+    @ExceptionHandler(EduVisionException.class)
+    public ResponseEntity<Map<String, Object>> onEduVision(EduVisionException ex) {
+        return build(ex.getStatus(), ex.getMessage());
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

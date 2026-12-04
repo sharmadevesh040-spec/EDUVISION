@@ -490,12 +490,7 @@ public class DataSeeder implements ApplicationRunner {
     }
 
     private User user(String name, String email, String plainPassword, Role role, String grade) {
-        User user = new User();
-        user.setName(name);
-        user.setEmail(email);
-        user.setPasswordHash(PasswordUtil.hash(plainPassword));
-        user.setRole(role);
-        user.setGrade(grade);
+        User user = User.create(name, email, PasswordUtil.hash(plainPassword), role, grade);
         user.setCreatedAt(Instant.now());
         return user;
     }
