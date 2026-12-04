@@ -215,6 +215,13 @@ export default function LoginPage() {
               Create one
             </Link>
           </p>
+
+          <p className="mt-3 text-center text-xs text-slate-600">
+            Prefer server-rendered pages?{' '}
+            <a href="/classic/login" className="font-medium text-slate-400 underline-offset-4 hover:text-cyan-300 hover:underline">
+              Open the classic portal
+            </a>
+          </p>
         </div>
       </section>
     </div>

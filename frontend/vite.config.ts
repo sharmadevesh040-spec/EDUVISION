@@ -68,6 +68,11 @@ export default defineConfig({
         target: 'http://localhost:8081',
         changeOrigin: true,
       },
+      // Classic JSP-free servlet portal (HttpSession + Filter) lives on the Java backend.
+      '/classic': {
+        target: 'http://localhost:8081',
+        changeOrigin: true,
+      },
     },
   },
 })

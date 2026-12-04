@@ -21,6 +21,7 @@ function navFor(role: string): NavItem[] {
         { to: '/teacher/content', label: 'AR library', icon: '🧊' },
         { to: '/teacher/ai-tutor', label: 'AI Tutor', icon: '🎓' },
         { to: '/teacher/live', label: 'Live classroom', icon: '🛰️' },
+        { to: '/teacher/reports', label: 'Class reports', icon: '\uD83D\uDCC4' },
       ]
     case 'STUDENT':
       return [
@@ -77,6 +78,14 @@ export default function AppShell({ children }: { children: ReactNode }) {
           {item.label}
         </NavLink>
       ))}
+
+      <a
+        href="/classic/login"
+        className="mt-3 flex items-center gap-3 rounded-xl border border-slate-800 px-3 py-2.5 text-sm font-medium text-slate-400 transition hover:border-cyan-500/30 hover:bg-slate-800/70 hover:text-cyan-300"
+      >
+        <span aria-hidden>🏛️</span>
+        Classic portal
+      </a>
 
       <div className="mt-auto rounded-xl border border-slate-800 bg-slate-900/60 p-3 text-[11px] leading-relaxed text-slate-500">
         Signed in as <span className="text-slate-300">{user?.email}</span>

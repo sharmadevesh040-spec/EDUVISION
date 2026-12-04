@@ -17,6 +17,8 @@ interface LiveSession {
   inProgress: number
   notStarted: number
   completed: number
+  trackerActive?: number
+  tracker?: { tracked?: number; active?: number; joins?: number; heartbeats?: number }
   students: Array<{
     studentId: number
     name: string
@@ -173,6 +175,9 @@ export default function TeacherLivePage() {
             <div className="mt-4 flex justify-center gap-2 text-xs text-slate-400">
               <span className="rounded-full border border-slate-700 px-2.5 py-1">👥 {state?.joined ?? 0}/{state?.totalStudents ?? '—'} joined</span>
               <span className="rounded-full border border-slate-700 px-2.5 py-1">🟢 {state?.active ?? 0} active</span>
+              <span className="rounded-full border border-slate-700 px-2.5 py-1">
+                live tracker {state?.trackerActive ?? 0}
+              </span>
             </div>
           </div>
 

@@ -99,6 +99,36 @@ export function apiFetch<T>(path: string, opts: RequestInit = {}): Promise<T> {
   return request<T>(path, opts, true)
 }
 
+/**
+ * Downloads an authenticated binary endpoint (CSV export) and saves it via a temporary object URL.
+ * A plain <a href> cannot attach the Bearer token, so the fetch happens here.
+ */
+export async function downloadFile(path: string, filename: string): Promise<void> {
+  const headers = new Headers()
+  const token = getToken()
+  if (token) headers.set('Authorization', `Bearer ${token}`)
+
+  const res = await fetch(path, { headers })
+  if (res.status === 401) {
+    clearSession()
+    window.location.assign('/login')
+    throw new ApiError(401, 'Session expired - please sign in again.')
+  }
+  if (!res.ok) {
+    throw new ApiError(res.status, `Download failed (HTTP ${res.status})`)
+  }
+
+  const blob = await res.blob()
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = filename
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+  URL.revokeObjectURL(url)
+}
+
 /** POST /api/auth/login -> stores token + user, returns the auth payload. */
 export async function login(email: string, password: string): Promise<AuthResponse> {
   const res = await request<AuthResponse>(

@@ -27,17 +27,45 @@ export default function StudentLivePage() {
   const [err, setErr] = useState<string | null>(null)
   const [sessionId, setSessionId] = useState<number | null>(null)
   const [state, setState] = useState<LiveState | null>(null)
-  const heartbeatRef = useRef<number | null>(null)
+  const pollRef = useRef<number | null>(null)
+  const beatRef = useRef<number | null>(null)
 
   useEffect(() => {
     if (sessionId === null) return
+    let stopped = false
+
+    const stopTimers = () => {
+      stopped = true
+      if (pollRef.current !== null) {
+        window.clearInterval(pollRef.current)
+        pollRef.current = null
+      }
+      if (beatRef.current !== null) {
+        window.clearInterval(beatRef.current)
+        beatRef.current = null
+      }
+    }
+
+    // Real heartbeat: the server marks a student "active" only when this POST arrives.
+    const beat = async () => {
+      if (stopped) return
+      try {
+        await apiFetch(`/api/live/sessions/${sessionId}/heartbeat`, {
+          method: 'POST',
+          body: JSON.stringify({}),
+        })
+      } catch {
+        /* transient — next heartbeat retries */
+      }
+    }
+
     const pump = async () => {
       try {
         const s = await apiFetch<LiveState>(`/api/live/sessions/${sessionId}`)
+        if (stopped) return
         setState(s)
-        if (!s.activeSession && heartbeatRef.current !== null) {
-          window.clearInterval(heartbeatRef.current)
-          heartbeatRef.current = null
+        if (!s.activeSession) {
+          stopTimers()
           setSessionId(null)
           setState(null)
         }
@@ -45,12 +73,12 @@ export default function StudentLivePage() {
         /* transient — retry next tick */
       }
     }
+
+    void beat()
     void pump()
-    heartbeatRef.current = window.setInterval(pump, 20000)
-    return () => {
-      if (heartbeatRef.current !== null) window.clearInterval(heartbeatRef.current)
-      heartbeatRef.current = null
-    }
+    beatRef.current = window.setInterval(beat, 20000)
+    pollRef.current = window.setInterval(pump, 5000)
+    return stopTimers
   }, [sessionId])
 
   async function join() {
