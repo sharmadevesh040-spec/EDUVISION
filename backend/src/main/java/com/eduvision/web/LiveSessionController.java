@@ -1,5 +1,6 @@
 package com.eduvision.web;
 
+import com.eduvision.concurrent.LiveClassroomTracker;
 import com.eduvision.domain.*;
 import com.eduvision.repository.*;
 import com.eduvision.security.CurrentUser;
@@ -36,17 +37,20 @@ public class LiveSessionController {
     private final AssignmentRepository assignments;
     private final ClassMemberRepository members;
     private final CurrentUser currentUser;
+    private final LiveClassroomTracker tracker;
     private final SecureRandom random = new SecureRandom();
 
     public LiveSessionController(LiveSessionRepository sessions, LiveParticipantRepository participants,
                                  EduClassRepository classes, AssignmentRepository assignments,
-                                 ClassMemberRepository members, CurrentUser currentUser) {
+                                 ClassMemberRepository members, CurrentUser currentUser,
+                                 LiveClassroomTracker tracker) {
         this.sessions = sessions;
         this.participants = participants;
         this.classes = classes;
         this.assignments = assignments;
         this.members = members;
         this.currentUser = currentUser;
+        this.tracker = tracker;
     }
 
     public record StartRequest(@NotNull Long classId, Long assignmentId) {
@@ -88,6 +92,7 @@ public class LiveSessionController {
         }
         participants.findBySessionAndStudent(session, me)
                 .orElseGet(() -> participants.save(new LiveParticipant(session, me)));
+        tracker.join(session.id, me.id);
         return Map.of("sessionId", session.id, "studentId", me.id,
                 "assignmentId", session.assignment == null ? "none" : session.assignment.id);
     }
@@ -104,6 +109,7 @@ public class LiveSessionController {
         if (req.completion() != null) p.completion = Math.clamp(req.completion(), 0, 100);
         p.lastHeartbeat = Instant.now();
         participants.save(p);
+        tracker.heartbeat(session.id, me.id, p.status, p.completion);
         return ResponseEntity.ok(p);
     }
 
@@ -139,6 +145,9 @@ public class LiveSessionController {
         out.put("inProgress", inProgress);
         out.put("notStarted", notStarted);
         out.put("completed", completed);
+        // Live presence from the lock-free ConcurrentHashMap tracker (updates on every heartbeat).
+        out.put("trackerActive", tracker.activeCount(session.id, ACTIVE_WINDOW));
+        out.put("tracker", tracker.snapshot(session.id, ACTIVE_WINDOW));
         out.put("students", rows.stream().map(p -> {
             Map<String, Object> s = new java.util.LinkedHashMap<>();
             s.put("studentId", p.student.id);
@@ -161,6 +170,7 @@ public class LiveSessionController {
         session.active = false;
         session.endedAt = Instant.now();
         sessions.save(session);
+        tracker.clear(session.id);
         return Map.of("sessionId", session.id, "active", false);
     }
 
