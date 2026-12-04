@@ -1,6 +1,7 @@
 package com.eduvision.web;
 
 import com.eduvision.domain.*;
+import com.eduvision.exception.InvalidMarkerFormatException;
 import com.eduvision.repository.*;
 import com.eduvision.security.CurrentUser;
 import jakarta.validation.Valid;
@@ -156,6 +157,7 @@ public class ArContentController {
     @PreAuthorize("hasRole('DEVELOPER')")
     public ResponseEntity<ContentSummary> create(@Valid @RequestBody CreateContentRequest req) {
         validateModelUrl(req.modelUrl());
+        validateMarkerId(req.markerId());
         if (req.markerId() != null && !req.markerId().isBlank()
                 && contents.existsByMarkerId(req.markerId().trim())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "That markerId is already in use");
@@ -179,7 +181,10 @@ public class ArContentController {
         if (req.subject() != null) c.subject = req.subject();
         if (req.grade() != null) c.grade = req.grade();
         if (req.description() != null) c.description = req.description();
-        if (req.markerId() != null) c.markerId = req.markerId().trim();
+        if (req.markerId() != null) {
+            validateMarkerId(req.markerId());
+            c.markerId = req.markerId().trim();
+        }
         if (req.audioUrl() != null) c.audioUrl = req.audioUrl();
         if (req.videoUrl() != null) c.videoUrl = req.videoUrl();
         c.version++;
@@ -288,6 +293,20 @@ public class ArContentController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only edit your own AR content");
         }
         return c;
+    }
+
+    /**
+     * Marker ids are printed/encoded payloads, so only scanner-safe characters are permitted:
+     * ASCII letters, digits and dashes. A provided value must not contain spaces or punctuation.
+     */
+    private void validateMarkerId(String markerId) {
+        if (markerId == null || markerId.isBlank()) {
+            return;
+        }
+        if (!markerId.trim().matches("[A-Za-z0-9-]+")) {
+            throw new InvalidMarkerFormatException(
+                    "markerId may only contain letters, digits and dashes (example: ARU-HELMET-101)");
+        }
     }
 
     /** AR content must reference a real online glTF binary asset. */
