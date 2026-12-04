@@ -11,6 +11,46 @@ import type { AuthResponse, RegisterPayload, Role, User } from './types'
 
 export const TOKEN_KEY = 'eduvision.token'
 export const USER_KEY = 'eduvision.user'
+const AUTH_REASON_KEY = 'eduvision.auth.reason'
+
+/** True for real backend JWTs; false for Vercel-mock demo tokens and empty values. */
+export function isRealToken(token: string | null | undefined): boolean {
+  if (!token) return false
+  return token.split('.').length === 3
+}
+
+function isMockToken(token: string | null | undefined): boolean {
+  return typeof token === 'string' && token.startsWith('demo-token-')
+}
+
+function isLocalHost(): boolean {
+  const h = window.location.hostname
+  return h === 'localhost' || h === '127.0.0.1' || h === '::1'
+}
+
+/**
+ * Clear stale mock sessions left by the Vercel mock fallback.
+ * Locally the real backend expects a JWT, so demo-token-* causes a 401 bounce.
+ * On deployed mock-only Vercel, demo tokens are the intended session.
+ */
+export function clearStaleMockSession(): void {
+  const token = localStorage.getItem(TOKEN_KEY)
+  if (!token) return
+  if (isMockToken(token) && isLocalHost()) {
+    clearSession()
+    return
+  }
+  // Any other malformed token is unusable.
+  if (!isRealToken(token) && !isMockToken(token)) {
+    clearSession()
+  }
+}
+
+export function consumeAuthReason(): string | null {
+  const reason = sessionStorage.getItem(AUTH_REASON_KEY)
+  if (reason) sessionStorage.removeItem(AUTH_REASON_KEY)
+  return reason
+}
 
 export class ApiError extends Error {
   readonly status: number
@@ -22,12 +62,23 @@ export class ApiError extends Error {
 }
 
 export function getToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY)
+  const token = localStorage.getItem(TOKEN_KEY)
+  if (!token) return null
+  if (isMockToken(token) && isLocalHost()) {
+    clearSession()
+    return null
+  }
+  if (!isRealToken(token) && !isMockToken(token)) {
+    clearSession()
+    return null
+  }
+  return token
 }
 
 export function getStoredUser(): User | null {
+  const token = getToken()
   const raw = localStorage.getItem(USER_KEY)
-  if (!raw) return null
+  if (!token || !raw) return null
   try {
     return JSON.parse(raw) as User
   } catch {
@@ -67,10 +118,11 @@ async function request<T>(path: string, opts: RequestInit = {}, redirectOn401 = 
 
   if (res.status === 401 && redirectOn401) {
     clearSession()
+    sessionStorage.setItem(AUTH_REASON_KEY, 'Your session expired. Please sign in again.')
     if (window.location.pathname !== '/login') {
       window.location.assign('/login')
     }
-    throw new ApiError(401, 'Session expired — please sign in again.')
+    throw new ApiError(401, 'Session expired. Please sign in again.')
   }
 
   const text = await res.text()
@@ -111,8 +163,11 @@ export async function downloadFile(path: string, filename: string): Promise<void
   const res = await fetch(path, { headers })
   if (res.status === 401) {
     clearSession()
-    window.location.assign('/login')
-    throw new ApiError(401, 'Session expired - please sign in again.')
+    sessionStorage.setItem(AUTH_REASON_KEY, 'Your session expired. Please sign in again.')
+    if (window.location.pathname !== '/login') {
+      window.location.assign('/login')
+    }
+    throw new ApiError(401, 'Session expired. Please sign in again.')
   }
   if (!res.ok) {
     throw new ApiError(res.status, `Download failed (HTTP ${res.status})`)

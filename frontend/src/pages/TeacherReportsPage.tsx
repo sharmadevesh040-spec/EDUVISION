@@ -5,7 +5,8 @@ import type { ClassDto } from '../api/types'
 import DataTable, { type Column } from '../components/DataTable'
 import EmptyState from '../components/EmptyState'
 import ErrorBanner from '../components/ErrorBanner'
-import Spinner from '../components/Spinner'
+import { SkeletonTable } from '../components/Skeleton'
+import { useToast } from '../components/Toast'
 
 interface ReportRow {
   [key: string]: unknown
@@ -35,6 +36,7 @@ const statusStyles: Record<string, string> = {
  * the same data as a download.
  */
 export default function TeacherReportsPage() {
+  const toast = useToast()
   const classes = useApi<ClassDto[]>('/api/classes')
   const [classId, setClassId] = useState<number | null>(null)
   const [jobs, setJobs] = useState<ReportJob[]>([])
@@ -73,15 +75,15 @@ export default function TeacherReportsPage() {
   async function createJob() {
     if (classId === null || submitting) return
     setSubmitting(true)
-    setErr(null)
     try {
       const created = await apiFetch<{ jobId: string }>(`/api/analytics/class/${classId}/report-jobs`, {
         method: 'POST',
       })
       setSelectedJob(created.jobId)
       await load()
+      toast.success('Report queued. It will appear below as it runs.')
     } catch (e) {
-      setErr(e instanceof Error ? e.message : String(e))
+      toast.error(e instanceof Error ? e.message : String(e))
     } finally {
       setSubmitting(false)
     }
@@ -94,8 +96,9 @@ export default function TeacherReportsPage() {
       const cls = (classes.data ?? []).find((c) => c.id === classId)
       const safe = (cls?.name ?? `class-${classId}`).replace(/[^a-zA-Z0-9._-]+/g, '-')
       await downloadFile(`/api/analytics/class/${classId}/export.csv`, `${safe}-analytics.csv`)
+      toast.success('CSV downloaded.')
     } catch (e) {
-      setErr(e instanceof Error ? e.message : String(e))
+      toast.error(e instanceof Error ? e.message : String(e))
     } finally {
       setDownloading(false)
     }
@@ -128,6 +131,7 @@ export default function TeacherReportsPage() {
         <button
           type="button"
           onClick={() => setSelectedJob(j.jobId)}
+          aria-label={`View report job ${j.jobId}`}
           className="rounded-lg border border-slate-700 px-2.5 py-1 text-[11px] text-slate-300 transition hover:border-cyan-500/40 hover:text-cyan-300"
         >
           View
@@ -156,9 +160,10 @@ export default function TeacherReportsPage() {
 
       <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
         <div className="flex flex-wrap items-end gap-3">
-          <label className="flex flex-col gap-1 text-xs text-slate-400">
+          <label htmlFor="report-class" className="flex flex-col gap-1 text-xs text-slate-400">
             <span>Class</span>
             <select
+              id="report-class"
               value={classId ?? ''}
               onChange={(e) => setClassId(Number(e.target.value))}
               className="min-w-56 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-200"
@@ -174,6 +179,7 @@ export default function TeacherReportsPage() {
             type="button"
             onClick={createJob}
             disabled={submitting || classId === null}
+            aria-busy={submitting}
             className="rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:from-cyan-400 hover:to-blue-500 disabled:opacity-40"
           >
             {submitting ? 'Queueing...' : 'Generate report'}
@@ -182,6 +188,7 @@ export default function TeacherReportsPage() {
             type="button"
             onClick={exportCsv}
             disabled={downloading || classId === null}
+            aria-busy={downloading}
             className="rounded-xl border border-emerald-500/40 px-4 py-2.5 text-sm font-medium text-emerald-300 transition hover:bg-emerald-500/10 disabled:opacity-40"
           >
             {downloading ? 'Exporting...' : 'Download CSV'}
@@ -192,7 +199,7 @@ export default function TeacherReportsPage() {
 
       <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
         <h2 className="mb-3 text-sm font-semibold text-slate-200">Report jobs</h2>
-        {loading && <Spinner label="Loading report jobs..." />}
+        {loading && <SkeletonTable rows={3} cols={5} />}
         {!loading && jobs.length === 0 ? (
           <EmptyState icon="&#128203;" title="No reports yet" hint="Pick a class and generate your first report." />
         ) : (

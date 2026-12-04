@@ -9,6 +9,7 @@ import EmptyState from '../components/EmptyState'
 import Spinner from '../components/Spinner'
 import SimpleBarChart from '../components/SimpleBarChart'
 import ClassLeaderboardCard from '../components/ClassLeaderboardCard'
+import { useToast } from '../components/Toast'
 import { avg } from '../utils/format'
 import type { OverviewClass } from '../api/types'
 
@@ -38,6 +39,7 @@ interface ClassAnalytics {
 
 /** /teacher/analytics — overview table + bar charts + per-class detail (live API). */
 export default function TeacherAnalyticsPage() {
+  const toast = useToast()
   const overview = useApi<AnalyticsOverview>('/api/analytics/overview')
   const rows = overview.data?.classes ?? []
 
@@ -74,6 +76,9 @@ export default function TeacherAnalyticsPage() {
     try {
       const name = (d?.className ?? `class-${selectedId}`).replace(/[^a-zA-Z0-9._-]+/g, '-')
       await downloadFile(`/api/analytics/class/${selectedId}/export.csv`, `${name}-analytics.csv`)
+      toast.success('CSV downloaded.')
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e))
     } finally {
       setDownloading(false)
     }
@@ -136,6 +141,7 @@ export default function TeacherAnalyticsPage() {
             <h2 className="text-sm font-semibold text-slate-200">Class detail</h2>
             <div className="flex flex-wrap items-center gap-2">
             <select
+              aria-label="Select class for detail"
               value={selectedId ?? ''}
               onChange={(e) => setSelectedId(Number(e.target.value))}
               className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-slate-200"
@@ -150,6 +156,7 @@ export default function TeacherAnalyticsPage() {
               type="button"
               onClick={exportCsv}
               disabled={downloading}
+              aria-busy={downloading}
               className="rounded-lg border border-emerald-500/40 px-3 py-1.5 text-xs font-medium text-emerald-300 transition hover:bg-emerald-500/10 disabled:opacity-40"
             >
               {downloading ? 'Exporting...' : 'Export CSV'}

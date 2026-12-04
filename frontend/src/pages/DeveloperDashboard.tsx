@@ -126,7 +126,7 @@ export default function DeveloperDashboard() {
               <h2 className="text-sm font-semibold text-slate-200">Classes</h2>
               <span className="text-xs text-slate-500">GET /api/classes</span>
             </div>
-            {classes.loading && <Spinner label="Loading…" />}
+            {classes.loading && <Spinner label="Loading..." />}
             {!classes.loading && classes.error && <ErrorBanner error={classes.error} title="Classes unavailable" />}
             {!classes.loading && !classes.error && (
               <DataTable
@@ -146,7 +146,7 @@ export default function DeveloperDashboard() {
 
           <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
             <h2 className="mb-4 text-sm font-semibold text-slate-200">Database rows</h2>
-            {seed.loading && <Spinner label="Loading…" />}
+            {seed.loading && <Spinner label="Loading..." />}
             {!seed.loading && !seed.error && s && (
               <dl className="divide-y divide-slate-800/70 text-sm">
                 {[

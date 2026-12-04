@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { ClassDto } from '../api/types'
 import { apiFetch } from '../api/client'
 import { useApi } from '../api/useApi'
-import ErrorBanner from '../components/ErrorBanner'
 import Spinner from '../components/Spinner'
+import { useToast } from '../components/Toast'
 
 interface LiveSession {
   sessionId: number
@@ -44,10 +44,10 @@ function statusDot(status: string) {
  * watch student heartbeats -> end the session.
  */
 export default function TeacherLivePage() {
+  const toast = useToast()
   const classes = useApi<ClassDto[]>('/api/classes')
   const [classId, setClassId] = useState<number | null>(null)
   const [creating, setCreating] = useState(false)
-  const [err, setErr] = useState<string | null>(null)
   const [session, setSession] = useState<{ joinCode: string; sessionId: number } | null>(null)
   const [state, setState] = useState<LiveSession | null>(null)
   const [copied, setCopied] = useState(false)
@@ -87,15 +87,15 @@ export default function TeacherLivePage() {
   async function createSession() {
     if (classId === null || creating) return
     setCreating(true)
-    setErr(null)
     try {
       const res = await apiFetch<{ joinCode: string; sessionId: number; className: string }>('/api/live/sessions', {
         method: 'POST',
         body: JSON.stringify({ classId }),
       })
       setSession({ joinCode: res.joinCode, sessionId: res.sessionId })
+      toast.success(`Live session started. Share code ${res.joinCode}.`)
     } catch (e) {
-      setErr(e instanceof Error ? e.message : String(e))
+      toast.error(e instanceof Error ? e.message : String(e))
     } finally {
       setCreating(false)
     }
@@ -112,6 +112,7 @@ export default function TeacherLivePage() {
     pollRef.current = null
     setSession(null)
     setState(null)
+    toast.info('Live session ended.')
   }
 
   async function copyCode() {
@@ -121,6 +122,7 @@ export default function TeacherLivePage() {
       setCopied(true)
       setTimeout(() => setCopied(false), 1500)
     } catch {
+      toast.info('Clipboard is blocked here. Select the code and copy it manually.')
       /* clipboard can be blocked on http:// — fall back to manual copy */
     }
   }
@@ -133,13 +135,13 @@ export default function TeacherLivePage() {
       </div>
 
       {classes.loading && <Spinner label="Loading classes…" />}
-      {err && <ErrorBanner error={new Error(err)} title="Live session error" />}
 
       {!session && (
         <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6">
-          <label className="flex flex-col gap-1 text-xs text-slate-400">
+          <label htmlFor="live-class" className="flex flex-col gap-1 text-xs text-slate-400">
             <span>Class</span>
             <select
+              id="live-class"
               value={classId ?? ''}
               onChange={(e) => setClassId(Number(e.target.value))}
               className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-200"
@@ -152,8 +154,10 @@ export default function TeacherLivePage() {
             </select>
           </label>
           <button
+            type="button"
             onClick={createSession}
             disabled={creating || classId === null}
+            aria-busy={creating}
             className="mt-4 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:from-cyan-400 hover:to-blue-500 disabled:opacity-40"
           >
             {creating ? 'Starting…' : 'Start live session'}
@@ -167,14 +171,22 @@ export default function TeacherLivePage() {
             <p className="text-xs font-semibold uppercase tracking-widest text-slate-500">Students join with code</p>
             <p className="mt-1 text-5xl font-bold tracking-[0.35em] text-cyan-300">{session.joinCode}</p>
             <button
+              type="button"
               onClick={copyCode}
               className="mt-4 rounded-xl border border-slate-700 px-4 py-2 text-sm text-slate-300 transition hover:border-cyan-500/50 hover:text-cyan-300"
             >
-              {copied ? '✓ Copied' : 'Copy code'}
+              {copied ? 'Copied' : 'Copy code'}
             </button>
-            <div className="mt-4 flex justify-center gap-2 text-xs text-slate-400">
-              <span className="rounded-full border border-slate-700 px-2.5 py-1">👥 {state?.joined ?? 0}/{state?.totalStudents ?? '—'} joined</span>
-              <span className="rounded-full border border-slate-700 px-2.5 py-1">🟢 {state?.active ?? 0} active</span>
+            <div
+              aria-live="polite"
+              className="mt-4 flex flex-wrap justify-center gap-2 text-xs text-slate-400"
+            >
+              <span className="rounded-full border border-slate-700 px-2.5 py-1">
+                {state?.joined ?? 0}/{state?.totalStudents ?? '\u2014'} joined
+              </span>
+              <span className="rounded-full border border-slate-700 px-2.5 py-1">
+                {state?.active ?? 0} active
+              </span>
               <span className="rounded-full border border-slate-700 px-2.5 py-1">
                 live tracker {state?.trackerActive ?? 0}
               </span>
@@ -184,7 +196,9 @@ export default function TeacherLivePage() {
           <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
             <h2 className="mb-3 text-sm font-semibold text-slate-200">Student activity</h2>
             {!state || state.students.length === 0 ? (
-              <p className="text-sm text-slate-500">Waiting for students to join…</p>
+              <p aria-live="polite" className="text-sm text-slate-500">
+                Waiting for students to join. Share the code above.
+              </p>
             ) : (
               <ul className="space-y-2">
                 {state.students.map((s) => (
@@ -203,6 +217,7 @@ export default function TeacherLivePage() {
           </div>
 
           <button
+            type="button"
             onClick={endSession}
             className="rounded-xl border border-rose-500/50 px-4 py-2 text-sm font-medium text-rose-300 transition hover:bg-rose-500/10"
           >
