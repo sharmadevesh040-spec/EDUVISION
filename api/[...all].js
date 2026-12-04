@@ -75,8 +75,47 @@ function detailByMarker(markerId) {
   return null
 }
 
+// ---- Optional real-backend proxy -------------------------------------------
+// Set EDUVISION_API_URL (e.g. https://eduvision-api.onrender.com) to forward every
+// /api/* request to the Spring Boot backend. When it is unset, the mock below runs.
+const API_BASE = (process.env.EDUVISION_API_URL || '').replace(/\/+$/, '')
+
+function readRawBody(req) {
+  return new Promise((resolve) => {
+    const chunks = []
+    req.on('data', (chunk) => chunks.push(Buffer.from(chunk)))
+    req.on('end', () => resolve(Buffer.concat(chunks)))
+    req.on('error', () => resolve(Buffer.alloc(0)))
+  })
+}
+
+async function proxy(req, res, base) {
+  const headers = {}
+  for (const [key, value] of Object.entries(req.headers || {})) {
+    const lower = key.toLowerCase()
+    if (lower === 'host' || lower === 'connection' || lower === 'content-length') continue
+    headers[key] = value
+  }
+
+  const init = { method: req.method, headers, redirect: 'manual' }
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    init.body = await readRawBody(req)
+  }
+
+  const upstream = await fetch(`${base}${req.url || ''}`, init)
+  res.statusCode = upstream.status
+  upstream.headers.forEach((value, key) => {
+    const lower = key.toLowerCase()
+    if (lower === 'transfer-encoding' || lower === 'content-encoding' || lower === 'connection') return
+    res.setHeader(key, value)
+  })
+  res.setHeader('Access-Control-Allow-Origin', '*')
+  res.end(Buffer.from(await upstream.arrayBuffer()))
+}
+
 module.exports = async (req, res) => {
   try {
+    if (API_BASE) return proxy(req, res, API_BASE)
     if (req.method === 'OPTIONS') return send(res, 204, {})
 
     const rawPath = (req.url || '').split('?')[0].replace(/^\/api/, '') || '/'

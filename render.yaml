@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: eduvision-api
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /api/health
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: EDUVISION_DB_URL
+        sync: false
+      - key: EDUVISION_DB_USER
+        sync: false
+      - key: EDUVISION_DB_PASS
+        sync: false
+      - key: EDUVISION_JWT_SECRET
+        generateValue: true
+      - key: EDUVISION_CORS_ORIGINS
+        sync: false
+      - key: EDUVISION_AI_API_KEY
+        sync: false
