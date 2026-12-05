@@ -1,7 +1,7 @@
 <#
   AR EduVision - one command that brings the WHOLE app up.
 
-    powershell -NoProfile -ExecutionPolicy Bypass -File areduvision\start-app.ps1
+    powershell -NoProfile -ExecutionPolicy Bypass -File start-app.ps1
 
   What it does (idempotent - safe to run any time):
     1. Starts the Java backend jar on :8081 if that port is not already listening,
@@ -74,7 +74,7 @@ if (Test-PortOpen -Port $BackendPort -TimeoutMs 300) {
     if ("$out" -match 'pid=(\d+)') { Register-Proc -ProcId ([int]$Matches[1]) -Reason 'eduvision backend (start-app.ps1)' }
 }
 if (-not (Wait-PortHttp200 -Port $BackendPort -Path '/api/health' -TimeoutSec $ReadyTimeoutSec -Label 'backend /api/health')) {
-    Write-Output 'FATAL backend did not become ready - see areduvision\backend\target\backend.log'
+    Write-Output 'FATAL backend did not become ready - see backend\target\backend.log'
     exit 1
 }
 

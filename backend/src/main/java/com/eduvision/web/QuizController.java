@@ -1,8 +1,12 @@
 package com.eduvision.web;
 
 import com.eduvision.domain.*;
+import com.eduvision.exception.AssignmentDeadlineExceededException;
+import com.eduvision.exception.ResourceNotFoundException;
+import com.eduvision.exception.UnauthorizedRoleException;
 import com.eduvision.repository.*;
 import com.eduvision.security.CurrentUser;
+import com.eduvision.util.Leaderboard;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -11,7 +15,9 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,16 +37,19 @@ public class QuizController {
     private final ArContentRepository contents;
     private final AssignmentRepository assignments;
     private final ClassMemberRepository members;
+    private final EduClassRepository classes;
     private final CurrentUser currentUser;
 
     public QuizController(QuizQuestionRepository questions, QuizResultRepository results,
                           ArContentRepository contents, AssignmentRepository assignments,
-                          ClassMemberRepository members, CurrentUser currentUser) {
+                          ClassMemberRepository members, EduClassRepository classes,
+                          CurrentUser currentUser) {
         this.questions = questions;
         this.results = results;
         this.contents = contents;
         this.assignments = assignments;
         this.members = members;
+        this.classes = classes;
         this.currentUser = currentUser;
     }
 
@@ -59,6 +68,10 @@ public class QuizController {
                                  int bestScore, String relatedContentTitle, List<AnswerResult> results) {
     }
 
+    public record LeaderboardRow(int rank, Long studentId, String name,
+                                 int bestPercentage, int attempts) {
+    }
+
     @PostMapping("/submit")
     @PreAuthorize("hasRole('STUDENT')")
     public SubmitResponse submit(@Valid @RequestBody SubmitRequest req) {
@@ -71,7 +84,11 @@ public class QuizController {
             assignment = assignments.findById(req.assignmentId())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Assignment not found"));
             if (!members.existsByEduClassAndStudent(assignment.eduClass, me)) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You are not enrolled in this class");
+                throw new UnauthorizedRoleException("You are not enrolled in this class");
+            }
+            if (assignment.deadline != null && assignment.deadline.isBefore(Instant.now())) {
+                throw new AssignmentDeadlineExceededException(
+                        "The assignment deadline has passed; this submission cannot be graded");
             }
         }
 
@@ -160,5 +177,37 @@ public class QuizController {
         double avg = rows.stream().mapToInt(r -> (int) r.get("percentage")).average().orElse(0);
         return Map.of("assignmentId", assignmentId, "title", assignment.title,
                 "classAveragePercentage", Math.round(avg), "students", rows);
+    }
+
+    /** Best quiz percentage per enrolled student, ranked with the generic {@link Leaderboard}. */
+    @GetMapping("/leaderboard/class/{classId}")
+    public Map<String, Object> classLeaderboard(@PathVariable Long classId) {
+        User me = currentUser.get();
+        EduClass eduClass = classes.findById(classId)
+                .orElseThrow(() -> new ResourceNotFoundException("Class not found"));
+        boolean allowed = me.role == Role.TEACHER
+                || (me.role == Role.STUDENT && members.existsByEduClassAndStudent(eduClass, me));
+        if (!allowed) {
+            throw new UnauthorizedRoleException("You are not allowed to view this class leaderboard");
+        }
+
+        Leaderboard<Integer> leaderboard = new Leaderboard<>();
+        Map<Long, User> roster = new HashMap<>();
+        Map<Long, Integer> attempts = new HashMap<>();
+        for (ClassMember member : members.findByEduClass(eduClass)) {
+            User student = member.student;
+            List<QuizResult> rows = results.findByStudentId(student.id);
+            int bestPercentage = rows.stream().mapToInt(QuizResult::percentage).max().orElse(0);
+            roster.put(student.id, student);
+            attempts.put(student.id, rows.size());
+            leaderboard.add(student.id, bestPercentage);
+        }
+
+        List<LeaderboardRow> ranked = leaderboard.ranking().stream()
+                .map(standing -> new LeaderboardRow(standing.rank(), standing.competitorId(),
+                        roster.get(standing.competitorId()).name, standing.score(),
+                        attempts.getOrDefault(standing.competitorId(), 0)))
+                .toList();
+        return Map.of("classId", eduClass.id, "className", eduClass.name, "rows", ranked);
     }
 }

@@ -7,6 +7,7 @@ import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
 import TeacherDashboard from './pages/TeacherDashboard'
 import TeacherAnalyticsPage from './pages/TeacherAnalyticsPage'
+import TeacherReportsPage from './pages/TeacherReportsPage'
 import StudentDashboard from './pages/StudentDashboard'
 import DeveloperDashboard from './pages/DeveloperDashboard'
 import ContentLibraryPage from './pages/ContentLibraryPage'
@@ -75,6 +76,14 @@ export default function App() {
           element={
             <RequireAuth role="TEACHER">
               <TeacherAnalyticsPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/teacher/reports"
+          element={
+            <RequireAuth role="TEACHER">
+              <TeacherReportsPage />
             </RequireAuth>
           }
         />

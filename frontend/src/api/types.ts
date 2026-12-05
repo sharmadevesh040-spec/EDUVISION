@@ -119,6 +119,22 @@ export interface ProgressDto {
   lastAccessed: string
 }
 
+/** QuizController.LeaderboardRow */
+export interface LeaderboardRow {
+  rank: number
+  studentId: number
+  name: string
+  bestPercentage: number
+  attempts: number
+}
+
+/** QuizController.classLeaderboard() */
+export interface ClassLeaderboard {
+  classId: number
+  className: string
+  rows: LeaderboardRow[]
+}
+
 /** QuizController.myResults() row */
 export interface QuizResultRow {
   id: number

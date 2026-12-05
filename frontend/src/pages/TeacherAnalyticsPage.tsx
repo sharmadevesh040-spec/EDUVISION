@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useApi } from '../api/useApi'
+import { downloadFile } from '../api/client'
 import type { AnalyticsOverview } from '../api/types'
 import StatCard from '../components/StatCard'
 import DataTable, { type Column } from '../components/DataTable'
@@ -7,6 +8,8 @@ import ErrorBanner from '../components/ErrorBanner'
 import EmptyState from '../components/EmptyState'
 import Spinner from '../components/Spinner'
 import SimpleBarChart from '../components/SimpleBarChart'
+import ClassLeaderboardCard from '../components/ClassLeaderboardCard'
+import { useToast } from '../components/Toast'
 import { avg } from '../utils/format'
 import type { OverviewClass } from '../api/types'
 
@@ -36,10 +39,12 @@ interface ClassAnalytics {
 
 /** /teacher/analytics — overview table + bar charts + per-class detail (live API). */
 export default function TeacherAnalyticsPage() {
+  const toast = useToast()
   const overview = useApi<AnalyticsOverview>('/api/analytics/overview')
   const rows = overview.data?.classes ?? []
 
   const [selectedId, setSelectedId] = useState<number | null>(null)
+  const [downloading, setDownloading] = useState(false)
   useEffect(() => {
     if (selectedId === null && rows.length > 0) setSelectedId(rows[0].classId)
   }, [rows, selectedId])
@@ -64,6 +69,20 @@ export default function TeacherAnalyticsPage() {
   const engagement = rows.length > 0 ? avg(rows.map((c) => c.engagementPercent)) : null
   const quiz = rows.length > 0 ? avg(rows.map((c) => c.avgQuizScore)) : null
   const d = detail.data
+
+  async function exportCsv() {
+    if (selectedId === null || downloading) return
+    setDownloading(true)
+    try {
+      const name = (d?.className ?? `class-${selectedId}`).replace(/[^a-zA-Z0-9._-]+/g, '-')
+      await downloadFile(`/api/analytics/class/${selectedId}/export.csv`, `${name}-analytics.csv`)
+      toast.success('CSV downloaded.')
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e))
+    } finally {
+      setDownloading(false)
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -120,7 +139,9 @@ export default function TeacherAnalyticsPage() {
         <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-sm font-semibold text-slate-200">Class detail</h2>
+            <div className="flex flex-wrap items-center gap-2">
             <select
+              aria-label="Select class for detail"
               value={selectedId ?? ''}
               onChange={(e) => setSelectedId(Number(e.target.value))}
               className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-slate-200"
@@ -131,6 +152,16 @@ export default function TeacherAnalyticsPage() {
                 </option>
               ))}
             </select>
+            <button
+              type="button"
+              onClick={exportCsv}
+              disabled={downloading}
+              aria-busy={downloading}
+              className="rounded-lg border border-emerald-500/40 px-3 py-1.5 text-xs font-medium text-emerald-300 transition hover:bg-emerald-500/10 disabled:opacity-40"
+            >
+              {downloading ? 'Exporting...' : 'Export CSV'}
+            </button>
+            </div>
           </div>
 
           {detail.loading && <Spinner label="Loading class detail…" />}
@@ -158,6 +189,8 @@ export default function TeacherAnalyticsPage() {
                   />
                 </div>
               </div>
+
+              <ClassLeaderboardCard classId={selectedId} className={d.className} />
 
               {d.lowActivityStudents.length > 0 && (
                 <div>

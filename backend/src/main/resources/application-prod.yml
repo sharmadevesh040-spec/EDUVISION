@@ -1,0 +1,53 @@
+# Production profile: everything is supplied through environment variables.
+# Activate with SPRING_PROFILES_ACTIVE=prod (already set in the Docker image).
+server:
+  port: ${PORT:8080}
+
+spring:
+  datasource:
+    url: ${EDUVISION_DB_URL:jdbc:postgresql://localhost:5432/eduvision}
+    username: ${EDUVISION_DB_USER:eduvision}
+    password: ${EDUVISION_DB_PASS:eduvision_dev}
+    driver-class-name: ${EDUVISION_DB_DRIVER:org.postgresql.Driver}
+    hikari:
+      pool-name: EduVisionPool
+      maximum-pool-size: ${EDUVISION_DB_POOL_MAX:10}
+      minimum-idle: 2
+      connection-timeout: 30000
+
+  jpa:
+    database-platform: ${EDUVISION_JPA_DIALECT:org.hibernate.dialect.PostgreSQLDialect}
+    hibernate:
+      ddl-auto: ${EDUVISION_DDL_AUTO:update}
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+
+  h2:
+    console:
+      enabled: false
+
+  jackson:
+    time-zone: UTC
+    serialization:
+      write-dates-as-timestamps: false
+
+eduvision:
+  cors:
+    # Example: https://eduvision.vercel.app,https://eduvision.example.com
+    allowed-origins: ${EDUVISION_CORS_ORIGINS:http://localhost:5173}
+  jwt:
+    # REQUIRED in production: set a long random value (>= 32 chars).
+    secret: ${EDUVISION_JWT_SECRET:change-me-please-set-a-strong-production-secret}
+    ttl-hours: ${EDUVISION_JWT_TTL_HOURS:12}
+  ai:
+    api-key: ${EDUVISION_AI_API_KEY:}
+    url: ${EDUVISION_AI_URL:https://api.openai.com/v1/chat/completions}
+    model: ${EDUVISION_AI_MODEL:gpt-4o-mini}
+
+logging:
+  level:
+    root: INFO
+    com.eduvision: INFO

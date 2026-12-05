@@ -47,6 +47,9 @@ spring:
 # AR EduVision settings
 # ────────────────────────────────────────────────────────────────────────────
 eduvision:
+  cors:
+    # Comma-separated origins or wildcard patterns; override in production.
+    allowed-origins: ${EDUVISION_CORS_ORIGINS:http://localhost:*,http://127.0.0.1:*}
   jwt:
     # Always override via EDUVISION_JWT_SECRET in production.
     secret: ${EDUVISION_JWT_SECRET:ar-eduvision-dev-secret-key-change-me-in-production-2026}

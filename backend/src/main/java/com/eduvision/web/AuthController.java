@@ -2,6 +2,7 @@ package com.eduvision.web;
 
 import com.eduvision.domain.Role;
 import com.eduvision.domain.User;
+import com.eduvision.exception.ConflictException;
 import com.eduvision.repository.UserRepository;
 import com.eduvision.security.CurrentUser;
 import com.eduvision.security.JwtService;
@@ -63,12 +64,12 @@ public class AuthController {
     @PostMapping("/register")
     public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest req) {
         if (users.existsByEmailIgnoreCase(req.email())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email is already registered");
+            throw new ConflictException("Email is already registered");
         }
         if (req.role() == Role.TEACHER && (req.grade() == null || req.grade().isBlank())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Teachers must provide a grade/board");
         }
-        User user = new User(req.name().trim(), req.email().trim().toLowerCase(),
+        User user = User.create(req.name().trim(), req.email().trim().toLowerCase(),
                 PasswordUtil.hash(req.password()), req.role(),
                 req.grade() == null ? null : req.grade().trim());
         users.save(user);
@@ -94,8 +95,12 @@ public class AuthController {
     @GetMapping("/me")
     public Map<String, Object> me() {
         User user = currentUser.get();
+        // These two keys come from the abstract User API, so each concrete subclass supplies its
+        // own dashboard key and permission set - proof that the persisted entity is polymorphic.
         return Map.of(
                 "user", UserDto.of(user),
+                "dashboardView", user.getDashboardView(),
+                "permissions", user.getPermissions(),
                 "securityNote", "Passwords are stored as PBKDF2-HMAC-SHA256 hashes and never in plain text.");
     }
 }

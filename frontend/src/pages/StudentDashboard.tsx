@@ -1,11 +1,13 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useApi } from '../api/useApi'
-import type { AssignmentDto, ContentSummary, ProgressDto, QuizResultRow } from '../api/types'
+import type { AssignmentDto, ClassDto, ContentSummary, ProgressDto, QuizResultRow } from '../api/types'
 import StatCard from '../components/StatCard'
 import DataTable, { type Column } from '../components/DataTable'
 import ErrorBanner from '../components/ErrorBanner'
 import EmptyState from '../components/EmptyState'
 import Spinner from '../components/Spinner'
+import ClassLeaderboardCard from '../components/ClassLeaderboardCard'
 import { avg, fmtDate, fmtDuration, fmtRelative } from '../utils/format'
 
 function statusPill(status: string) {
@@ -46,6 +48,14 @@ export default function StudentDashboard() {
   const progress = useApi<ProgressDto[]>('/api/progress/me')
   const quiz = useApi<QuizResultRow[]>('/api/quiz/results/me')
   const contents = useApi<ContentSummary[]>('/api/ar-content')
+  const classes = useApi<ClassDto[]>('/api/classes')
+  const [leaderboardClassId, setLeaderboardClassId] = useState<number | null>(null)
+
+  useEffect(() => {
+    if (leaderboardClassId === null && classes.data && classes.data.length > 0) {
+      setLeaderboardClassId(classes.data[0].id)
+    }
+  }, [classes.data, leaderboardClassId])
 
   const assignmentRows = assignments.data ?? []
   const progressRows = progress.data ?? []
@@ -170,6 +180,27 @@ export default function StudentDashboard() {
           hint="GET /api/progress/me"
         />
       </div>
+
+      <ClassLeaderboardCard
+        classId={leaderboardClassId}
+        className={classes.data?.find((c) => c.id === leaderboardClassId)?.name}
+        action={
+          (classes.data ?? []).length > 1 ? (
+            <select
+              aria-label="Leaderboard class"
+              value={leaderboardClassId ?? ''}
+              onChange={(e) => setLeaderboardClassId(Number(e.target.value))}
+              className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-cyan-500/60"
+            >
+              {(classes.data ?? []).map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          ) : undefined
+        }
+      />
 
       <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
         <h2 className="mb-4 text-sm font-semibold text-slate-200">My assignments</h2>

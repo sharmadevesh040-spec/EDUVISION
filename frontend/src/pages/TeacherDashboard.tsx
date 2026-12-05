@@ -205,7 +205,7 @@ export default function TeacherDashboard() {
         {/* Classes */}
         <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
           <h2 className="mb-4 text-sm font-semibold text-slate-200">My classes</h2>
-          {classes.loading && <Spinner label="Loading…" />}
+          {classes.loading && <Spinner label="Loading..." />}
           {!classes.loading && classes.error && <ErrorBanner error={classes.error} title="Classes unavailable" />}
           {!classes.loading && !classes.error && (
             <DataTable
@@ -220,7 +220,7 @@ export default function TeacherDashboard() {
         {/* Assignments */}
         <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
           <h2 className="mb-4 text-sm font-semibold text-slate-200">Assignments I set</h2>
-          {assignments.loading && <Spinner label="Loading…" />}
+          {assignments.loading && <Spinner label="Loading..." />}
           {!assignments.loading && assignments.error && (
             <ErrorBanner error={assignments.error} title="Assignments unavailable" />
           )}

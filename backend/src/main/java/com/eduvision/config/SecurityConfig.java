@@ -3,6 +3,7 @@ package com.eduvision.config;
 import com.eduvision.security.JwtAuthenticationFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -33,9 +34,11 @@ import java.util.List;
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtFilter;
+    private final Environment env;
 
-    public SecurityConfig(JwtAuthenticationFilter jwtFilter) {
+    public SecurityConfig(JwtAuthenticationFilter jwtFilter, Environment env) {
         this.jwtFilter = jwtFilter;
+        this.env = env;
     }
 
     @Bean
@@ -47,6 +50,8 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/auth/**", "/api/health", "/api/dev/**", "/error").permitAll()
                 .requestMatchers("/h2-console/**").permitAll()
+                // Classic portal performs its own HttpSession authentication (SessionAuthFilter).
+                .requestMatchers("/classic/**").permitAll()
                 .anyRequest().authenticated())
             .headers(h -> h.frameOptions(f -> f.sameOrigin()))
             .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
@@ -70,8 +75,16 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        // The Vite dev server runs on a random port, so allow any localhost origin.
-        config.setAllowedOriginPatterns(List.of("http://localhost:*", "http://127.0.0.1:*"));
+        // Comma-separated origins/patterns, overridable per environment (EDUVISION_CORS_ORIGINS).
+        // Default keeps any localhost port so the Vite dev server works out of the box.
+        String configured = env.getProperty(
+                "eduvision.cors.allowed-origins",
+                "http://localhost:*,http://127.0.0.1:*");
+        List<String> origins = List.of(configured.split(",")).stream()
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .toList();
+        config.setAllowedOriginPatterns(origins);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true);

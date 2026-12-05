@@ -1,0 +1,13 @@
+.git
+.gitignore
+.github
+docs
+frontend/node_modules
+frontend/dist
+backend/target
+backend/data
+**/*.log
+**/*.err
+*.pid
+.env
+.env.*
